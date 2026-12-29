@@ -76,3 +76,12 @@ public class SlackAPIWebhooks {
         case invalidStatusCode(code: Int, bodyMessage: String)
     }
 }
+
+public extension SlackAPIWebhooks {
+    func post(
+        fallback: String? = nil, webHook: URL? = nil,
+        @SlackBlockBuilder blocks: () -> [any SlackBlock]
+    ) async throws {
+        try await post(blocks: blocks(), fallback: fallback, webHook: webHook)
+    }
+}
