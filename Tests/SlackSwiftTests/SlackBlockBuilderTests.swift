@@ -2,6 +2,23 @@ import SlackSwift
 import XCTest
 
 final class SlackBlockBuilderTests: XCTestCase {
+    func testNestedBlocksMatchArrayEncoding() throws {
+        let list = SlackBlockList {
+            SlackContainer(title: "Review", isCollapsible: true) {
+                SlackHeader("Current")
+                for value in ["One", "Two"] {
+                    SlackSection(.plainText(value))
+                }
+            }
+        }
+        let expected = SlackBlockList([SlackContainer(title: "Review", childBlocks: [
+            SlackHeader("Current"), SlackSection(.plainText("One")), SlackSection(.plainText("Two"))
+        ], isCollapsible: true)])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        XCTAssertEqual(try encoder.encode(list), try encoder.encode(expected))
+    }
+
     func testReusableGroupsConditionalsAndLoopsPreserveOrder() throws {
         let group: [any SlackBlock] = [SlackHeader("First"), SlackDivider()]
         for show in [true, false] {

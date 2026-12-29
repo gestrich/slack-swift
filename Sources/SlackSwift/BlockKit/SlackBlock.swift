@@ -1,26 +1,26 @@
 public protocol SlackBlock: Encodable {}
 public protocol SlackElement: Encodable {}
 
-public struct SlackAnyBlock: SlackBlock {
+struct SlackAnyBlock: SlackBlock {
     private let block: any SlackBlock
 
-    public init(_ block: any SlackBlock) {
+    init(_ block: any SlackBlock) {
         self.block = block
     }
 
-    public func encode(to encoder: Encoder) throws {
+    func encode(to encoder: Encoder) throws {
         try block.encode(to: encoder)
     }
 }
 
-public struct SlackAnyElement: SlackElement {
+struct SlackAnyElement: SlackElement {
     private let element: any SlackElement
 
-    public init(_ element: any SlackElement) {
+    init(_ element: any SlackElement) {
         self.element = element
     }
 
-    public func encode(to encoder: Encoder) throws {
+    func encode(to encoder: Encoder) throws {
         try element.encode(to: encoder)
     }
 }
@@ -37,14 +37,14 @@ public struct SlackBlockList: Encodable {
     }
 }
 
-public struct SlackElementList: Encodable {
-    public let elements: [any SlackElement]
+struct SlackElementList: Encodable {
+    let elements: [any SlackElement]
 
-    public init(_ elements: [any SlackElement]) {
+    init(_ elements: [any SlackElement]) {
         self.elements = elements
     }
 
-    public func encode(to encoder: Encoder) throws {
+    func encode(to encoder: Encoder) throws {
         try elements.map(SlackAnyElement.init).encode(to: encoder)
     }
 }
