@@ -21,17 +21,7 @@ public class SlackAPIWebhooks {
     }
     
     public func post(message unsafeMessage: String, webHook: URL? = nil) async throws {
-        let message = removeUnsafeSlackStrings(input: unsafeMessage)
-        guard let url = slackDefaultWebhookURL ?? slackDefaultWebhookURL else {
-            throw SlackAPIWebhooksError.missingWebHookURL
-        }
-        
-        let payload = "payload={\"text\": \"\(message)\"}"
-        let payloadData = (payload as NSString).data(using: String.Encoding.utf8.rawValue)
-        
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.httpBody = payloadData
+        let request = try makeRequest(message: unsafeMessage, webHook: webHook)
         let session = URLSession.shared
         let (data, response) = try await session.data(withRequest: request)
         
@@ -54,6 +44,21 @@ public class SlackAPIWebhooks {
 
     }
     
+    func makeRequest(message unsafeMessage: String, webHook: URL?) throws -> URLRequest {
+        let message = removeUnsafeSlackStrings(input: unsafeMessage)
+        guard let url = webHook ?? slackDefaultWebhookURL else {
+            throw SlackAPIWebhooksError.missingWebHookURL
+        }
+
+        let payload = "payload={\"text\": \"\(message)\"}"
+        let payloadData = (payload as NSString).data(using: String.Encoding.utf8.rawValue)
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = payloadData
+        return request
+    }
+
     func removeUnsafeSlackStrings(input: String) -> String {
         var toRet = input
         let unsafeStrings = ["\""]
