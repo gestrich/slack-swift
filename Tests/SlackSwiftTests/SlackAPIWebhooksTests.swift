@@ -21,4 +21,35 @@ final class SlackAPIWebhooksTests: XCTestCase {
             }
         }
     }
+
+    func testDefaultKeepsSlackFormattingAndExistingQuoteHandling() throws {
+        let client = SlackAPIWebhooks(slackDefaultWebhookURL: defaultURL)
+        let request = try client.makeRequest(message: "*Hello* \"Jane\"\nA+B & C", webHook: nil)
+        let payload = try decode(request)
+        XCTAssertEqual(payload["text"] as? String, "*Hello* Jane\nA+B & C")
+        XCTAssertNil(payload["blocks"])
+    }
+
+    func testLiteralPreservesUserTextInPlainTextBlock() throws {
+        let client = SlackAPIWebhooks(slackDefaultWebhookURL: defaultURL)
+        let message = "Unknown user: +15550100123\nMessage: <!channel> <@U123> \"A+B=C&D\"\n*bold* \\ 😃"
+        let request = try client.makeRequest(message: message, webHook: nil, literal: true)
+        let payload = try decode(request)
+        XCTAssertNil(payload["text"])
+        let blocks = try XCTUnwrap(payload["blocks"] as? [[String: Any]])
+        XCTAssertEqual(blocks.count, 1)
+        let block = try XCTUnwrap(blocks.first)
+        XCTAssertEqual(block["type"] as? String, "section")
+        let text = try XCTUnwrap(block["text"] as? [String: Any])
+        XCTAssertEqual(text["type"] as? String, "plain_text")
+        XCTAssertEqual(text["text"] as? String, message)
+        XCTAssertEqual(text["emoji"] as? Bool, false)
+    }
+
+    private func decode(_ request: URLRequest) throws -> [String: Any] {
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let body = try XCTUnwrap(request.httpBody)
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+    }
 }

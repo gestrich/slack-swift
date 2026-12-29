@@ -20,8 +20,8 @@ public class SlackAPIWebhooks {
         self.slackDefaultWebhookURL = slackDefaultWebhookURL
     }
     
-    public func post(message unsafeMessage: String, webHook: URL? = nil) async throws {
-        let request = try makeRequest(message: unsafeMessage, webHook: webHook)
+    public func post(message: String, webHook: URL? = nil, literal: Bool = false) async throws {
+        let request = try makeRequest(message: message, webHook: webHook, literal: literal)
         let session = URLSession.shared
         let (data, response) = try await session.data(withRequest: request)
         
@@ -44,18 +44,25 @@ public class SlackAPIWebhooks {
 
     }
     
-    func makeRequest(message unsafeMessage: String, webHook: URL?) throws -> URLRequest {
-        let message = removeUnsafeSlackStrings(input: unsafeMessage)
+    func makeRequest(message: String, webHook: URL?, literal: Bool = false) throws -> URLRequest {
         guard let url = webHook ?? slackDefaultWebhookURL else {
             throw SlackAPIWebhooksError.missingWebHookURL
         }
 
-        let payload = "payload={\"text\": \"\(message)\"}"
-        let payloadData = (payload as NSString).data(using: String.Encoding.utf8.rawValue)
+        let payload: [String: Any]
+        if literal {
+            payload = ["blocks": [[
+                "type": "section",
+                "text": ["type": "plain_text", "text": message, "emoji": false]
+            ]]]
+        } else {
+            payload = ["text": removeUnsafeSlackStrings(input: message)]
+        }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.httpBody = payloadData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         return request
     }
 
