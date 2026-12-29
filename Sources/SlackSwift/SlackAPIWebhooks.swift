@@ -10,8 +10,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-
-
 public class SlackAPIWebhooks {
     
     let slackDefaultWebhookURL: URL?
@@ -20,63 +18,59 @@ public class SlackAPIWebhooks {
         self.slackDefaultWebhookURL = slackDefaultWebhookURL
     }
     
-    public func post(message: String, webHook: URL? = nil, literal: Bool = false) async throws {
-        let request = try makeRequest(message: message, webHook: webHook, literal: literal)
-        let session = URLSession.shared
-        let (data, response) = try await session.data(withRequest: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse else {
+    public func post(message: String, webHook: URL? = nil) async throws {
+        try await send(makeRequest(message: message, webHook: webHook))
+    }
+
+    public func post(blocks: [any SlackBlock], fallback: String? = nil, webHook: URL? = nil) async throws {
+        try await send(makeRequest(blocks: blocks, fallback: fallback, webHook: webHook))
+    }
+
+    private func send(_ request: URLRequest) async throws {
+        let (data, response) = try await URLSession.shared.data(withRequest: request)
+        guard let http = response as? HTTPURLResponse else {
             throw SlackAPIWebhooksError.unexpectedURLResponseType
         }
-        
-        guard httpResponse.statusCode >= 200 && httpResponse.statusCode < 300 else {
-            
-            var responseDescription = ""
-            if let str = String(data: data, encoding: String.Encoding.utf8) {
-                responseDescription = str
-            }
-            else {
-                responseDescription = "Slack webhook response data was not a String. Data byte size is \(data.count)"
-            }
-            
-            throw SlackAPIWebhooksError.invalidStatusCode(code: httpResponse.statusCode, bodyMessage: responseDescription)
+        guard (200..<300).contains(http.statusCode) else {
+            throw SlackAPIWebhooksError.invalidStatusCode(
+                code: http.statusCode, bodyMessage: String(decoding: data, as: UTF8.self)
+            )
         }
-
     }
-    
-    func makeRequest(message: String, webHook: URL?, literal: Bool = false) throws -> URLRequest {
+
+    func makeRequest(message: String, webHook: URL?) throws -> URLRequest {
+        try request(Payload(text: removeUnsafeSlackStrings(input: message), blocks: nil), webHook: webHook)
+    }
+
+    func makeRequest(blocks: [any SlackBlock], fallback: String?, webHook: URL?) throws -> URLRequest {
+        guard (1...50).contains(blocks.count) else {
+            throw SlackAPIWebhooksError.invalidBlockCount(blocks.count)
+        }
+        return try request(Payload(text: fallback, blocks: SlackBlockList(blocks)), webHook: webHook)
+    }
+
+    private struct Payload: Encodable {
+        let text: String?
+        let blocks: SlackBlockList?
+    }
+
+    private func request(_ payload: Payload, webHook: URL?) throws -> URLRequest {
         guard let url = webHook ?? slackDefaultWebhookURL else {
             throw SlackAPIWebhooksError.missingWebHookURL
         }
-
-        let payload: [String: Any]
-        if literal {
-            payload = ["blocks": [[
-                "type": "section",
-                "text": ["type": "plain_text", "text": message, "emoji": false]
-            ]]]
-        } else {
-            payload = ["text": removeUnsafeSlackStrings(input: message)]
-        }
-
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        request.httpBody = try JSONEncoder().encode(payload)
         return request
     }
 
     func removeUnsafeSlackStrings(input: String) -> String {
-        var toRet = input
-        let unsafeStrings = ["\""]
-        for unsafeString in unsafeStrings {
-            toRet = toRet.replacingOccurrences(of: unsafeString, with: "")
-        }
-        
-        return toRet
+        input.replacingOccurrences(of: "\"", with: "")
     }
-    
-    enum SlackAPIWebhooksError: Error {
+
+    public enum SlackAPIWebhooksError: Error {
+        case invalidBlockCount(Int)
         case missingWebHookURL
         case unexpectedURLResponseType
         case invalidStatusCode(code: Int, bodyMessage: String)
