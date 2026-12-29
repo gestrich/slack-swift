@@ -46,11 +46,12 @@ Use `SlackImage` for a standalone image. Use `SlackImageElement` for thumbnails,
 
 | Source | Types |
 | --- | --- |
-| [Message blocks](Sources/SlackSwift/BlockKit/MessageBlocks.swift) | Header, section, divider, Markdown, context, actions, context actions and input |
-| [Media](Sources/SlackSwift/BlockKit/MediaBlocks.swift) | Image, video and remote file |
-| [Rich text](Sources/SlackSwift/BlockKit/RichText.swift) | Rich text and table |
-| [Advanced blocks](Sources/SlackSwift/BlockKit/AdvancedBlocks.swift) | Alert, auth provider, card, carousel, container, layout, data table, data visualization, task card and plan |
-| [Controls](Sources/SlackSwift/BlockKit/Controls.swift) | Buttons, menus, selectors, pickers, inputs and composition objects |
+| [Message blocks](Sources/SlackSwift/BlockKit/Blocks/Message) | Header, section, divider, Markdown, context, actions, context actions and input |
+| [Media](Sources/SlackSwift/BlockKit/Blocks/Media) | Image, video and remote file |
+| [Rich text](Sources/SlackSwift/BlockKit/Blocks/RichText) | Rich text and table |
+| [Other blocks](Sources/SlackSwift/BlockKit/Blocks) | Alert, auth provider, card, carousel, container, layout, data table, data visualization, task card and plan |
+| [Controls](Sources/SlackSwift/BlockKit/Elements) | Buttons, menus, selectors, pickers and inputs |
+| [Composition objects](Sources/SlackSwift/BlockKit/Composition) | Options, confirmation dialogs, filters, image sources and workflows |
 
 All block types conform to `SlackBlock`. Encode a `SlackBlockList` with `JSONEncoder` to produce a JSON array for another API, such as a modal or Home tab view. The webhook client checks for 1–50 top-level blocks. Slack validates individual fields, combinations and surfaces.
 
